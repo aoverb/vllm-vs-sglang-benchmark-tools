@@ -1,0 +1,47 @@
+# ───────── 跨引擎 serving benchmark 配置 ─────────
+# 真跑换成 7B;dry-run(本地 3060Ti 8G)用 1.5B
+model: Qwen/Qwen2.5-7B-Instruct
+
+results_dir: results
+health_timeout_sec: 600          # 7B 加载慢,留足
+
+# 压测器参数:两引擎完全共用 —— 这是 apples-to-apples 的关键
+bench:
+  backend: openai           # 锁死;靠 base_url 区分引擎,不靠 backend
+  endpoint: /v1/completions
+  dataset_name: random
+  num_warmups: 64
+  random_input_len: 512
+  random_output_len: 512
+  num_prompts: 200               # dry-run 可先调到 50 把管线跑通
+  max_concurrency: 64
+  ignore_eos: true               # 锁输出长度,否则比的是不同长度的活
+  seed: 42
+  request_rates: [2, 4, 8, 16, 32, 64, inf]   # 扫一条曲线,不是测一个点
+
+# 要对比的引擎。
+#   launch_cmd 留空 = 假设 server 已在另一个终端手动起好(dry-run 推荐,启动慢、好观察)
+#   填了 launch_cmd = 由本脚本起 server、跑完自动关。{model} 会被替换。
+engines:
+  - name: vllm
+    base_url: http://127.0.0.1:8000
+    health_path: /health
+    launch_cmd: >
+      VLLM_ATTENTION_BACKEND=FLASH_ATTN
+      vllm serve {model} --max-model-len 4096
+      --gpu-memory-utilization 0.9
+      --max-num-seqs 64
+      --max-num-batched-tokens 2048
+      --no-enable-prefix-caching
+      --port 8000
+  - name: sglang
+    base_url: http://127.0.0.1:30000
+    health_path: /health
+    launch_cmd: >
+      python3 -m sglang.launch_server --model-path {model}
+      --host 127.0.0.1 --port 30000
+      --context-length 4096
+      --mem-fraction-static 0.9
+      --max-running-requests 64
+      --chunked-prefill-size 2048
+      --disable-radix-cache
