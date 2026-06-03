@@ -60,7 +60,7 @@ ls -lh "$MODEL_DIR" 2>/dev/null | head
 if [ -f "$MODEL_DIR/config.json" ]; then echo "config.json OK"; else echo "缺 config.json,下载没完成,重跑第 5 步"; fi
 
 # —— 可选:把 harness 代码也拉下来(填你的 repo;GitHub 拉不动就用网页上传) ——
-git clone https://github.com/<you>/<bench-repo>.git "$WORKDIR/bench"
+git clone https://github.com/aoverb/vllm-vs-sglang-benchmark-tools "$WORKDIR/bench"
 
 cat <<EOF
 
